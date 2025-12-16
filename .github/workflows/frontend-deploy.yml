@@ -1,0 +1,189 @@
+name: Frontend Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'frontend/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'frontend/**'
+  workflow_dispatch:
+
+# Required permissions for the workflow to interact with GitHub API
+permissions:
+  contents: read          # Read repository contents
+  issues: write           # Write comments on issues
+  pull-requests: write    # Write comments on pull requests
+  actions: read           # Read workflow artifacts
+
+env:
+  NODE_VERSION: '24.x'
+
+jobs:
+  # ========================================
+  # Job 1: Test & Quality Checks
+  # Runs automated tests with coverage reporting
+  # ========================================
+  test:
+    name: Test & Coverage Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm test -- --coverage --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary
+        continue-on-error: false
+        env:
+          NEXT_PUBLIC_AWS_REGION: ${{ secrets.NEXT_PUBLIC_AWS_REGION }}
+          NEXT_PUBLIC_COGNITO_USER_POOL_ID: ${{ secrets.NEXT_PUBLIC_COGNITO_USER_POOL_ID }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_COGNITO_CLIENT_ID }}
+          NEXT_PUBLIC_APPSYNC_URL: ${{ secrets.NEXT_PUBLIC_APPSYNC_URL }}
+          NEXT_PUBLIC_APPSYNC_API_KEY: ${{ secrets.NEXT_PUBLIC_APPSYNC_API_KEY }}
+
+      - name: Generate coverage report
+        uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            const coveragePath = './frontend/coverage/coverage-summary.json';
+
+            if (fs.existsSync(coveragePath)) {
+              const coverage = JSON.parse(fs.readFileSync(coveragePath, 'utf8'));
+              const metrics = coverage.total;
+
+              console.log('📊 Frontend Test Coverage Report:');
+              console.log('=================================');
+              console.log(`Lines:      ${metrics.lines.pct}%`);
+              console.log(`Statements: ${metrics.statements.pct}%`);
+              console.log(`Functions:  ${metrics.functions.pct}%`);
+              console.log(`Branches:   ${metrics.branches.pct}%`);
+              console.log('=================================');
+
+              // Check if coverage meets threshold
+              const threshold = 80;
+              const meetsThreshold =
+                metrics.lines.pct >= threshold &&
+                metrics.statements.pct >= threshold &&
+                metrics.functions.pct >= threshold;
+
+              if (!meetsThreshold) {
+                core.setFailed(`❌ Coverage below ${threshold}% threshold`);
+              } else {
+                console.log(`✅ Coverage meets ${threshold}% threshold`);
+              }
+            }
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage-report
+          path: frontend/coverage/
+          retention-days: 30
+
+      - name: Comment PR with coverage
+        uses: actions/github-script@v7
+        if: github.event_name == 'pull_request' && always()
+        with:
+          script: |
+            const fs = require('fs');
+            const coveragePath = './frontend/coverage/coverage-summary.json';
+
+            if (fs.existsSync(coveragePath)) {
+              const coverage = JSON.parse(fs.readFileSync(coveragePath, 'utf8'));
+              const metrics = coverage.total;
+
+              const linesCov = metrics.lines.pct;
+              const stmtCov = metrics.statements.pct;
+              const funcCov = metrics.functions.pct;
+              const branchCov = metrics.branches.pct;
+
+              const passThreshold = linesCov >= 80 && stmtCov >= 80 && funcCov >= 80;
+              const statusMsg = passThreshold ? '✅ **All coverage thresholds met!**' : '❌ **Coverage below threshold - please add more tests**';
+
+              const comment = '## 📊 Frontend Test Coverage Report\n\n' +
+                '| Metric | Coverage | Status |\n' +
+                '|--------|----------|--------|\n' +
+                '| Lines | ' + linesCov + '% | ' + (linesCov >= 80 ? '✅' : '❌') + ' |\n' +
+                '| Statements | ' + stmtCov + '% | ' + (stmtCov >= 80 ? '✅' : '❌') + ' |\n' +
+                '| Functions | ' + funcCov + '% | ' + (funcCov >= 80 ? '✅' : '❌') + ' |\n' +
+                '| Branches | ' + branchCov + '% | ' + (branchCov >= 80 ? '✅' : '❌') + ' |\n\n' +
+                '**Threshold:** 80% for lines, statements, and functions\n\n' +
+                statusMsg;
+
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment
+              });
+            }
+
+  # ========================================
+  # Job 2: Build & Deploy
+  # Only runs if tests pass
+  # ========================================
+  build-and-deploy:
+    name: Build & Deploy
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+        env:
+          NEXT_PUBLIC_AWS_REGION: ${{ secrets.NEXT_PUBLIC_AWS_REGION }}
+          NEXT_PUBLIC_COGNITO_USER_POOL_ID: ${{ secrets.NEXT_PUBLIC_COGNITO_USER_POOL_ID }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_COGNITO_CLIENT_ID }}
+          NEXT_PUBLIC_APPSYNC_URL: ${{ secrets.NEXT_PUBLIC_APPSYNC_URL }}
+          NEXT_PUBLIC_APPSYNC_API_KEY: ${{ secrets.NEXT_PUBLIC_APPSYNC_API_KEY }}
+          NEXT_PUBLIC_S3_BUCKET: ${{ secrets.NEXT_PUBLIC_S3_BUCKET }}
+          NEXT_PUBLIC_CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.NEXT_PUBLIC_CLOUDFRONT_DISTRIBUTION_ID }}
+          NEXT_PUBLIC_CLOUDFRONT_DOMAIN: ${{ secrets.NEXT_PUBLIC_CLOUDFRONT_DOMAIN }}
+          NEXT_PUBLIC_APP_URL: https://www.vishal18.com
+          NEXT_PUBLIC_APP_NAME: Terrapin Events
+          NEXT_PUBLIC_DOMAIN: vishal18.com
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/.next

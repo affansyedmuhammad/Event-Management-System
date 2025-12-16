@@ -1,0 +1,387 @@
+service: terrapin-events-admin
+
+frameworkVersion: '4'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  architecture: x86_64
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+#  profile: tems-${self:provider.stage}
+  
+  environment:
+    STAGE: ${self:provider.stage}
+    AWS_ACCOUNT_ID: ${aws:accountId}
+    # Use CloudFormation export names directly
+    DYNAMODB_TABLE_NAME:
+      Fn::ImportValue: ${self:provider.stage}-TemsTableName
+    EVENT_BUS_NAME: ${self:custom.eventBusName}
+  
+  iam:
+    role:
+      statements:
+        # DynamoDB permissions
+        - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:BatchWriteItem
+            - dynamodb:BatchGetItem
+          Resource:
+            # Use CloudFormation ImportValue for IAM resources
+            - Fn::ImportValue: ${self:provider.stage}-TemsTableArn
+            - Fn::Join:
+                - ''
+                - - Fn::ImportValue: ${self:provider.stage}-TemsTableArn
+                  - '/index/*'
+        
+        # EventBridge permissions
+        - Effect: Allow
+          Action:
+            - events:PutEvents
+          Resource:
+            - arn:aws:events:${self:provider.region}:${aws:accountId}:event-bus/${self:custom.eventBusName}
+        
+        # Cognito permissions for user management
+        - Effect: Allow
+          Action:
+            - cognito-idp:AdminGetUser
+            - cognito-idp:AdminUpdateUserAttributes
+            - cognito-idp:AdminEnableUser
+            - cognito-idp:AdminDisableUser
+            - cognito-idp:ListUsers
+            - cognito-idp:AdminAddUserToGroup
+            - cognito-idp:AdminRemoveUserFromGroup
+            - cognito-idp:AdminListGroupsForUser
+          Resource:
+            - Fn::ImportValue: ${self:provider.stage}-CognitoUserPoolArn
+
+custom:
+  eventBusName: terrapin-events-lambdas-${self:provider.stage}
+  # Use CloudFormation ImportValue for Cognito ARN
+  cognitoUserPoolArn:
+    Fn::ImportValue: ${self:provider.stage}-CognitoUserPoolArn
+
+# Native TypeScript support in Serverless Framework v4
+build:
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    format: cjs
+    external:
+      - '@aws-sdk/*'
+
+package:
+  individually: true
+  patterns:
+    - '!node_modules/**'
+    - '!.git/**'
+    - '!.serverless/**'
+    - '!.build/**'
+
+functions:
+  # Dashboard Metrics
+  getDashboardMetrics:
+    handler: handlers/getDashboardMetrics.handler
+    name: ${self:service}-getDashboardMetrics-${self:provider.stage}
+    memorySize: 512
+    timeout: 30
+    description: Get admin dashboard metrics
+    environment:
+      FUNCTION_NAME: getDashboardMetrics
+
+  # User Management
+  searchUsers:
+    handler: handlers/searchUsers.handler
+    name: ${self:service}-searchUsers-${self:provider.stage}
+    timeout: 30
+    memorySize: 512
+    description: Search and filter users
+    environment:
+      FUNCTION_NAME: searchUsers
+
+  updateUserRole:
+    handler: handlers/updateUserRole.handler
+    name: ${self:service}-updateUserRole-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Update user role
+    environment:
+      FUNCTION_NAME: updateUserRole
+
+  suspendUser:
+    handler: handlers/suspendUser.handler
+    name: ${self:service}-suspendUser-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Suspend user account
+    environment:
+      FUNCTION_NAME: suspendUser
+
+  activateUser:
+    handler: handlers/activateUser.handler
+    name: ${self:service}-activateUser-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Activate user account
+    environment:
+      FUNCTION_NAME: activateUser
+
+  # Event Approval
+  getApprovalQueue:
+    handler: handlers/getApprovalQueue.handler
+    name: ${self:service}-getApprovalQueue-${self:provider.stage}
+    timeout: 30
+    memorySize: 512
+    description: Get event approval queue
+    environment:
+      FUNCTION_NAME: getApprovalQueue
+
+  approveEvent:
+    handler: handlers/approveEvent.handler
+    name: ${self:service}-approveEvent-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Approve event for publication
+    environment:
+      FUNCTION_NAME: approveEvent
+
+  rejectEvent:
+    handler: handlers/rejectEvent.handler
+    name: ${self:service}-rejectEvent-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Reject event submission
+    environment:
+      FUNCTION_NAME: rejectEvent
+
+  bulkApproveEvents:
+    handler: handlers/bulkApproveEvents.handler
+    name: ${self:service}-bulkApproveEvents-${self:provider.stage}
+    timeout: 60
+    memorySize: 512
+    description: Bulk approve multiple events
+    environment:
+      FUNCTION_NAME: bulkApproveEvents
+
+  # Audit Logging
+  getAuditLogs:
+    handler: handlers/getAuditLogs.handler
+    name: ${self:service}-getAuditLogs-${self:provider.stage}
+    timeout: 30
+    memorySize: 512
+    description: Query audit logs with filters
+    environment:
+      FUNCTION_NAME: getAuditLogs
+
+  # Additional User Management
+  getUserDetail:
+    handler: handlers/getUserDetail.handler
+    name: ${self:service}-getUserDetail-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Get detailed user information
+    environment:
+      FUNCTION_NAME: getUserDetail
+
+  getUserActivity:
+    handler: handlers/getUserActivity.handler
+    name: ${self:service}-getUserActivity-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Get user activity summary
+    environment:
+      FUNCTION_NAME: getUserActivity
+
+  deleteUser:
+    handler: handlers/deleteUser.handler
+    name: ${self:service}-deleteUser-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Soft delete user account
+    environment:
+      FUNCTION_NAME: deleteUser
+
+  # System Health
+  getSystemHealth:
+    handler: handlers/getSystemHealth.handler
+    name: ${self:service}-getSystemHealth-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Get system health metrics
+    environment:
+      FUNCTION_NAME: getSystemHealth
+
+  # Additional Event Management
+  forceCancelEvent:
+    handler: handlers/forceCancelEvent.handler
+    name: ${self:service}-forceCancelEvent-${self:provider.stage}
+    timeout: 15
+    memorySize: 256
+    description: Force cancel an event
+    environment:
+      FUNCTION_NAME: forceCancelEvent
+
+  # Reporting
+  generateReport:
+    handler: handlers/generateReport.handler
+    name: ${self:service}-generateReport-${self:provider.stage}
+    timeout: 60
+    memorySize: 1024
+    description: Generate admin reports
+    environment:
+      FUNCTION_NAME: generateReport
+
+resources:
+  Outputs:
+    GetDashboardMetricsLambdaArn:
+      Description: ARN of getDashboardMetrics Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetDashboardMetricsLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetDashboardMetricsLambdaArn
+
+    SearchUsersLambdaArn:
+      Description: ARN of searchUsers Lambda function
+      Value:
+        Fn::GetAtt:
+          - SearchUsersLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-SearchUsersLambdaArn
+
+    UpdateUserRoleLambdaArn:
+      Description: ARN of updateUserRole Lambda function
+      Value:
+        Fn::GetAtt:
+          - UpdateUserRoleLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-UpdateUserRoleLambdaArn
+
+    SuspendUserLambdaArn:
+      Description: ARN of suspendUser Lambda function
+      Value:
+        Fn::GetAtt:
+          - SuspendUserLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-SuspendUserLambdaArn
+
+    ActivateUserLambdaArn:
+      Description: ARN of activateUser Lambda function
+      Value:
+        Fn::GetAtt:
+          - ActivateUserLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-ActivateUserLambdaArn
+
+    GetApprovalQueueLambdaArn:
+      Description: ARN of getApprovalQueue Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetApprovalQueueLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetApprovalQueueLambdaArn
+
+    ApproveEventLambdaArn:
+      Description: ARN of approveEvent Lambda function
+      Value:
+        Fn::GetAtt:
+          - ApproveEventLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-ApproveEventLambdaArn
+
+    RejectEventLambdaArn:
+      Description: ARN of rejectEvent Lambda function
+      Value:
+        Fn::GetAtt:
+          - RejectEventLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-RejectEventLambdaArn
+
+    BulkApproveEventsLambdaArn:
+      Description: ARN of bulkApproveEvents Lambda function
+      Value:
+        Fn::GetAtt:
+          - BulkApproveEventsLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-BulkApproveEventsLambdaArn
+
+    GetAuditLogsLambdaArn:
+      Description: ARN of getAuditLogs Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetAuditLogsLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetAuditLogsLambdaArn
+
+    GetUserDetailLambdaArn:
+      Description: ARN of getUserDetail Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetUserDetailLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetUserDetailLambdaArn
+
+    GetUserActivityLambdaArn:
+      Description: ARN of getUserActivity Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetUserActivityLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetUserActivityLambdaArn
+
+    DeleteUserLambdaArn:
+      Description: ARN of deleteUser Lambda function
+      Value:
+        Fn::GetAtt:
+          - DeleteUserLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-DeleteUserLambdaArn
+
+    GetSystemHealthLambdaArn:
+      Description: ARN of getSystemHealth Lambda function
+      Value:
+        Fn::GetAtt:
+          - GetSystemHealthLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GetSystemHealthLambdaArn
+
+    ForceCancelEventLambdaArn:
+      Description: ARN of forceCancelEvent Lambda function
+      Value:
+        Fn::GetAtt:
+          - ForceCancelEventLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-ForceCancelEventLambdaArn
+
+    GenerateReportLambdaArn:
+      Description: ARN of generateReport Lambda function
+      Value:
+        Fn::GetAtt:
+          - GenerateReportLambdaFunction
+          - Arn
+      Export:
+        Name: ${self:provider.stage}-GenerateReportLambdaArn

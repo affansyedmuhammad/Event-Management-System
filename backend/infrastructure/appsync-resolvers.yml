@@ -1,0 +1,1266 @@
+service: terrapin-events-appsync-resolvers
+
+frameworkVersion: '4'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+#  profile: tems-${self:provider.stage}
+
+resources:
+  Resources:
+    # ==================== EVENT DATA SOURCES ====================
+    CreateEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: CreateEventDataSource
+        Description: Lambda data source for creating events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-CreateEventLambdaArn
+
+    UpdateEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: UpdateEventDataSource
+        Description: Lambda data source for updating events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-UpdateEventLambdaArn
+
+    DeleteEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: DeleteEventDataSource
+        Description: Lambda data source for deleting events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-DeleteEventLambdaArn
+
+    PublishEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: PublishEventDataSource
+        Description: Lambda data source for publishing events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-PublishEventLambdaArn
+
+    # ==================== REGISTRATION DATA SOURCES ====================
+    RegisterForEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: RegisterForEventDataSource
+        Description: Lambda data source for event registration
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-RegisterForEventLambdaArn
+
+    CancelRegistrationDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: CancelRegistrationDataSource
+        Description: Lambda data source for cancelling registration
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-CancelRegistrationLambdaArn
+
+    CheckInAttendeeDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: CheckInAttendeeDataSource
+        Description: Lambda data source for checking in attendees
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-CheckInAttendeeLambdaArn
+
+    ListMyRegistrationsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: ListMyRegistrationsDataSource
+        Description: Lambda data source for listing user registrations
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-ListMyRegistrationsLambdaArn
+
+    GetRegistrationDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetRegistrationDataSource
+        Description: Lambda data source for getting a single registration
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetRegistrationLambdaArn
+
+    CheckUserRegistrationDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: CheckUserRegistrationDataSource
+        Description: Lambda data source for checking user registration
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-CheckUserRegistrationLambdaArn
+
+    GetEventCapacityDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetEventCapacityDataSource
+        Description: Lambda data source for getting event capacity
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetEventCapacityLambdaArn
+
+    AcceptPromotionDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: AcceptPromotionDataSource
+        Description: Lambda data source for accepting promotion
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-AcceptPromotionLambdaArn
+
+    DeclinePromotionDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: DeclinePromotionDataSource
+        Description: Lambda data source for declining promotion
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-DeclinePromotionLambdaArn
+
+    # ==================== SEARCH DATA SOURCES (Week 7) ====================
+    SearchEventsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: SearchEventsDataSource
+        Description: Lambda data source for advanced event search
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-SearchEventsLambdaArn
+
+    GetCalendarEventsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetCalendarEventsDataSource
+        Description: Lambda data source for calendar event queries
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetCalendarEventsLambdaArn
+
+    GetEventBySlugDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetEventBySlugDataSource
+        Description: Lambda data source for slug-based event retrieval
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetEventBySlugLambdaArn
+
+    # ==================== NOTIFICATION DATA SOURCES (Week 9) ====================
+    CreateInAppNotificationDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: CreateInAppNotificationDataSource
+        Description: Lambda data source for creating in-app notifications
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-CreateInAppNotificationLambdaArn
+
+    ListNotificationsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: ListNotificationsDataSource
+        Description: Lambda data source for listing user notifications
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-ListNotificationsLambdaArn
+
+    MarkAsReadDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: MarkAsReadDataSource
+        Description: Lambda data source for marking notifications as read
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-MarkAsReadLambdaArn
+
+    GetPreferencesDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetPreferencesDataSource
+        Description: Lambda data source for getting notification preferences
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetPreferencesLambdaArn
+
+    UpdatePreferencesDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: UpdatePreferencesDataSource
+        Description: Lambda data source for updating notification preferences
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-UpdatePreferencesLambdaArn
+
+    MarkAllAsReadDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: MarkAllAsReadDataSource
+        Description: Lambda data source for marking all notifications as read
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-MarkAllAsReadLambdaArn
+
+    # ==================== IAM ROLES ====================
+    AppSyncLambdaRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: appsync.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: AppSyncLambdaInvokePolicy
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - lambda:InvokeFunction
+                  Resource:
+                    # Event Lambdas
+                    - Fn::ImportValue: ${self:provider.stage}-CreateEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-UpdateEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-DeleteEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-PublishEventLambdaArn
+                    # Registration Lambdas
+                    - Fn::ImportValue: ${self:provider.stage}-RegisterForEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-CancelRegistrationLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-CheckInAttendeeLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-ListMyRegistrationsLambdaArn
+                    # Search Lambdas (Week 7)
+                    - Fn::ImportValue: ${self:provider.stage}-SearchEventsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetCalendarEventsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetEventBySlugLambdaArn
+                    # Additional Registration Lambdas
+                    - Fn::ImportValue: ${self:provider.stage}-GetRegistrationLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-CheckUserRegistrationLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetEventCapacityLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-AcceptPromotionLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-DeclinePromotionLambdaArn
+                    # Notification Lambdas (Week 9)
+                    - Fn::ImportValue: ${self:provider.stage}-CreateInAppNotificationLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-ListNotificationsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-MarkAsReadLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-MarkAllAsReadLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetPreferencesLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-UpdatePreferencesLambdaArn
+                    # Admin Lambdas (Week 11-12)
+                    - Fn::ImportValue: ${self:provider.stage}-GetDashboardMetricsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-SearchUsersLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-UpdateUserRoleLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-SuspendUserLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-ActivateUserLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetApprovalQueueLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-ApproveEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-RejectEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-BulkApproveEventsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetAuditLogsLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetUserDetailLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetUserActivityLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-DeleteUserLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GetSystemHealthLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-ForceCancelEventLambdaArn
+                    - Fn::ImportValue: ${self:provider.stage}-GenerateReportLambdaArn
+
+    # ==================== EVENT MUTATION RESOLVERS ====================
+    CreateEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: createEvent
+        DataSourceName: !GetAtt CreateEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    UpdateEventMutationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: updateEvent
+        DataSourceName: !GetAtt UpdateEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    DeleteEventMutationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: deleteEvent
+        DataSourceName: !GetAtt DeleteEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    PublishEventMutationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: publishEvent
+        DataSourceName: !GetAtt PublishEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== REGISTRATION MUTATION RESOLVERS ====================
+    RegisterForEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: registerForEvent
+        DataSourceName: !GetAtt RegisterForEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    CancelRegistrationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: cancelRegistration
+        DataSourceName: !GetAtt CancelRegistrationDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    CheckInAttendeeResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: checkInAttendee
+        DataSourceName: !GetAtt CheckInAttendeeDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    AcceptPromotionResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: acceptPromotion
+        DataSourceName: !GetAtt AcceptPromotionDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    DeclinePromotionResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: declinePromotion
+        DataSourceName: !GetAtt DeclinePromotionDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== REGISTRATION QUERY RESOLVERS ====================
+    GetRegistrationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getRegistration
+        DataSourceName: !GetAtt GetRegistrationDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    ListMyRegistrationsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: listMyRegistrations
+        DataSourceName: !GetAtt ListMyRegistrationsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    CheckUserRegistrationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: checkUserRegistration
+        DataSourceName: !GetAtt CheckUserRegistrationDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetEventCapacityResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getEventCapacity
+        DataSourceName: !GetAtt GetEventCapacityDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== SEARCH QUERY RESOLVERS (Week 7) ====================
+    AdvancedSearchEventsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: advancedSearchEvents
+        DataSourceName: !GetAtt SearchEventsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetCalendarEventsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getCalendarEvents
+        DataSourceName: !GetAtt GetCalendarEventsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetEventBySlugResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getEventBySlug
+        DataSourceName: !GetAtt GetEventBySlugDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== NOTIFICATION QUERY RESOLVERS (Week 9) ====================
+    ListNotificationsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: listNotifications
+        DataSourceName: !GetAtt ListNotificationsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetNotificationPreferencesResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getNotificationPreferences
+        DataSourceName: !GetAtt GetPreferencesDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetUnreadCountResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getUnreadCount
+        DataSourceName: !GetAtt ListNotificationsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": {
+              "arguments": {
+                "unreadOnly": true,
+                "limit": 1
+              },
+              "identity": $util.toJson($context.identity)
+            }
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result.unreadCount)
+
+    # ==================== NOTIFICATION MUTATION RESOLVERS (Week 9) ====================
+    CreateInAppNotificationResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: createInAppNotification
+        DataSourceName: !GetAtt CreateInAppNotificationDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    MarkNotificationAsReadResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: markNotificationAsRead
+        DataSourceName: !GetAtt MarkAsReadDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    UpdateNotificationPreferencesResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: updateNotificationPreferences
+        DataSourceName: !GetAtt UpdatePreferencesDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    MarkAllNotificationsAsReadResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: markAllNotificationsAsRead
+        DataSourceName: !GetAtt MarkAllAsReadDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== ADMIN DATA SOURCES (Week 11-12) ====================
+    GetDashboardMetricsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetDashboardMetricsDataSource
+        Description: Lambda data source for getting dashboard metrics
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetDashboardMetricsLambdaArn
+
+    SearchUsersDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: SearchUsersDataSource
+        Description: Lambda data source for searching users
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-SearchUsersLambdaArn
+
+    UpdateUserRoleDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: UpdateUserRoleDataSource
+        Description: Lambda data source for updating user roles
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-UpdateUserRoleLambdaArn
+
+    SuspendUserDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: SuspendUserDataSource
+        Description: Lambda data source for suspending users
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-SuspendUserLambdaArn
+
+    ActivateUserDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: ActivateUserDataSource
+        Description: Lambda data source for activating users
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-ActivateUserLambdaArn
+
+    GetApprovalQueueDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetApprovalQueueDataSource
+        Description: Lambda data source for getting approval queue
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetApprovalQueueLambdaArn
+
+    ApproveEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: ApproveEventDataSource
+        Description: Lambda data source for approving events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-ApproveEventLambdaArn
+
+    RejectEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: RejectEventDataSource
+        Description: Lambda data source for rejecting events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-RejectEventLambdaArn
+
+    BulkApproveEventsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: BulkApproveEventsDataSource
+        Description: Lambda data source for bulk approving events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-BulkApproveEventsLambdaArn
+
+    GetAuditLogsDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetAuditLogsDataSource
+        Description: Lambda data source for getting audit logs
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetAuditLogsLambdaArn
+
+    GetUserDetailDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetUserDetailDataSource
+        Description: Lambda data source for getting user details
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetUserDetailLambdaArn
+
+    GetUserActivityDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetUserActivityDataSource
+        Description: Lambda data source for getting user activity
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetUserActivityLambdaArn
+
+    DeleteUserDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: DeleteUserDataSource
+        Description: Lambda data source for deleting users
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-DeleteUserLambdaArn
+
+    GetSystemHealthDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GetSystemHealthDataSource
+        Description: Lambda data source for getting system health
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GetSystemHealthLambdaArn
+
+    ForceCancelEventDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: ForceCancelEventDataSource
+        Description: Lambda data source for force cancelling events
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-ForceCancelEventLambdaArn
+
+    GenerateReportDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        Name: GenerateReportDataSource
+        Description: Lambda data source for generating reports
+        Type: AWS_LAMBDA
+        ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+        LambdaConfig:
+          LambdaFunctionArn:
+            Fn::ImportValue: ${self:provider.stage}-GenerateReportLambdaArn
+
+    # ==================== ADMIN QUERY RESOLVERS (Week 11-12) ====================
+    GetDashboardMetricsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getDashboardMetrics
+        DataSourceName: !GetAtt GetDashboardMetricsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    SearchUsersResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: searchUsers
+        DataSourceName: !GetAtt SearchUsersDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetApprovalQueueResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getApprovalQueue
+        DataSourceName: !GetAtt GetApprovalQueueDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetAuditLogsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getAuditLogs
+        DataSourceName: !GetAtt GetAuditLogsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetUserDetailResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getUserDetail
+        DataSourceName: !GetAtt GetUserDetailDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetUserActivityResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getUserActivity
+        DataSourceName: !GetAtt GetUserActivityDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GetSystemHealthResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Query
+        FieldName: getSystemHealth
+        DataSourceName: !GetAtt GetSystemHealthDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    # ==================== ADMIN MUTATION RESOLVERS (Week 11-12) ====================
+    UpdateUserRoleResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: updateUserRole
+        DataSourceName: !GetAtt UpdateUserRoleDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    SuspendUserResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: suspendUser
+        DataSourceName: !GetAtt SuspendUserDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    ActivateUserResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: activateUser
+        DataSourceName: !GetAtt ActivateUserDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    ApproveEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: approveEvent
+        DataSourceName: !GetAtt ApproveEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    RejectEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: rejectEvent
+        DataSourceName: !GetAtt RejectEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    BulkApproveEventsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: bulkApproveEvents
+        DataSourceName: !GetAtt BulkApproveEventsDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    DeleteUserResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: deleteUser
+        DataSourceName: !GetAtt DeleteUserDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    ForceCancelEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: forceCancelEvent
+        DataSourceName: !GetAtt ForceCancelEventDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+    GenerateReportResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId:
+          Fn::ImportValue: ${self:provider.stage}-GraphQLApiId
+        TypeName: Mutation
+        FieldName: generateReport
+        DataSourceName: !GetAtt GenerateReportDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Invoke",
+            "payload": $util.toJson($context)
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($context.result)
+
+  Outputs:
+    CreateEventDataSourceName:
+      Description: Name of CreateEvent DataSource
+      Value: !GetAtt CreateEventDataSource.Name
+      Export:
+        Name: ${self:provider.stage}-CreateEventDataSourceName
+
+    RegisterForEventDataSourceName:
+      Description: Name of RegisterForEvent DataSource
+      Value: !GetAtt RegisterForEventDataSource.Name
+      Export:
+        Name: ${self:provider.stage}-RegisterForEventDataSourceName

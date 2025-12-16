@@ -1,0 +1,1018 @@
+service: terrapin-events-appsync
+
+frameworkVersion: '4'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+#  profile: tems-${self:provider.stage}
+
+resources:
+  Resources:
+    # AppSync GraphQL API
+    GraphQLApi:
+      Type: AWS::AppSync::GraphQLApi
+      Properties:
+        Name: ${self:service}-${self:provider.stage}
+        AuthenticationType: AMAZON_COGNITO_USER_POOLS
+        UserPoolConfig:
+          AwsRegion: ${self:provider.region}
+          DefaultAction: ALLOW
+          UserPoolId:
+            Fn::ImportValue: ${self:provider.stage}-CognitoUserPoolId
+        AdditionalAuthenticationProviders:
+          - AuthenticationType: API_KEY
+        LogConfig:
+          CloudWatchLogsRoleArn: !GetAtt AppSyncLogsRole.Arn
+          FieldLogLevel: ERROR
+        XrayEnabled: true
+        Tags:
+          - Key: Project
+            Value: TEMS
+          - Key: Environment
+            Value: ${self:provider.stage}
+
+    # API Key (for development/testing)
+    GraphQLApiKey:
+      Type: AWS::AppSync::ApiKey
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        Description: API Key for ${self:service}-${self:provider.stage}
+        Expires: 1767225600  # Jan 1, 2026
+
+    # GraphQL Schema (Embedded)
+    GraphQLSchema:
+      Type: AWS::AppSync::GraphQLSchema
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        Definition: |
+          # Event Type
+          type Event {
+            id: ID!
+            title: String!
+            description: String!
+            startDateTime: AWSDateTime!
+            endDateTime: AWSDateTime!
+            location: Location!
+            category: EventCategory!
+            capacity: Int!
+            registeredCount: Int!
+            waitlistCount: Int!
+            organizerId: ID!
+            organizer: User!
+            status: EventStatus!
+            tags: [String!]
+            imageUrl: String
+            createdAt: AWSDateTime!
+            updatedAt: AWSDateTime!            
+            slug: String
+            shareableUrl: String
+            availableSeats: Int
+            waitlistAvailable: Boolean
+          }
+
+          # User Type
+          type User {
+            id: ID!
+            email: AWSEmail!
+            firstName: String!
+            lastName: String!
+            role: UserRole!
+            createdAt: AWSDateTime!
+            updatedAt: AWSDateTime!
+          }
+
+          # Registration Type
+          type Registration {
+            id: ID!
+            userId: ID!
+            eventId: ID!
+            event: Event
+            status: RegistrationStatus!
+            qrCode: String!
+            waitlistPosition: Int
+            promotionDeadline: AWSDateTime
+            registeredAt: AWSDateTime!
+            attendedAt: AWSDateTime
+            }
+          
+          type CalendarEvent {
+            id: ID!
+            title: String!
+            start: AWSDateTime!
+            end: AWSDateTime!
+            location: String!
+            availableSeats: Int!
+            category: EventCategory!
+            status: EventStatus!
+          }
+          
+          type SearchResult {
+            items: [Event!]!
+            total: Int!
+            nextToken: String
+            facets: SearchFacets
+          }
+          
+          type SearchFacets {
+            categories: [FacetCount!]!
+            locations: [FacetCount!]!
+            tags: [FacetCount!]!
+          }
+          
+          type FacetCount {
+            value: String!
+            count: Int!
+          }
+          
+          # Event Capacity Info Type
+          type EventCapacityInfo {
+            eventId: ID!
+            capacity: Int!
+            registeredCount: Int!
+            waitlistCount: Int!
+            availableSeats: Int!
+            isFull: Boolean!
+          }
+
+          # Location Type
+          type Location {
+            name: String!
+            building: String!
+            room: String
+            address: String!
+            coordinates: Coordinates
+          }
+
+          type Coordinates {
+            latitude: Float!
+            longitude: Float!
+          }
+
+          # Enums
+          enum EventCategory {
+            ACADEMIC
+            SOCIAL
+            SPORTS
+            ARTS
+            TECH
+            CAREER
+            OTHER
+          }
+
+          enum EventStatus {
+            DRAFT
+            PENDING_APPROVAL
+            PUBLISHED
+            CANCELLED
+            COMPLETED
+          }
+
+          enum UserRole {
+            PARTICIPANT
+            ORGANIZER
+            ADMINISTRATOR
+            SUPER_ADMIN
+          }
+
+          enum RegistrationStatus {
+            REGISTERED
+            WAITLISTED
+            PROMOTION_PENDING
+            ATTENDED
+            NO_SHOW
+            CANCELLED
+          }
+
+          # Week 9: Notification Types
+          enum NotificationType {
+            REGISTRATION_CONFIRMED
+            WAITLIST_ADDED
+            WAITLIST_PROMOTED
+            REGISTRATION_CANCELLED
+            EVENT_UPDATED
+            EVENT_CANCELLED
+            EVENT_REMINDER_24H
+            EVENT_REMINDER_1H
+          }
+
+          enum NotificationPriority {
+            LOW
+            MEDIUM
+            HIGH
+          }
+
+          # Week 9: Notification Type
+          type Notification {
+            notificationId: ID!
+            userId: ID!
+            type: NotificationType!
+            priority: NotificationPriority!
+            title: String!
+            message: String!
+            actionUrl: String
+            read: Boolean!
+            readAt: AWSDateTime
+            createdAt: AWSDateTime!
+            data: AWSJSON
+          }
+
+          # Week 9: Notification Preferences Type
+          type NotificationPreferences {
+            userId: ID!
+            channels: NotificationChannels!
+            types: NotificationTypes!
+            doNotDisturb: DoNotDisturb!
+            frequency: NotificationFrequency!
+            unsubscribedAt: AWSDateTime
+            updatedAt: AWSDateTime!
+          }
+
+          type NotificationChannels {
+            email: Boolean!
+            inApp: Boolean!
+            sms: Boolean!
+          }
+
+          type NotificationTypes {
+            registrations: Boolean!
+            waitlist: Boolean!
+            reminders: Boolean!
+            eventUpdates: Boolean!
+            marketing: Boolean!
+          }
+
+          type DoNotDisturb {
+            enabled: Boolean!
+            startTime: String
+            endTime: String
+          }
+
+          type NotificationFrequency {
+            digestEnabled: Boolean!
+            digestFrequency: String
+            batchNotifications: BatchSettings
+          }
+
+          type BatchSettings {
+            enabled: Boolean!
+            intervalMinutes: Int
+          }
+
+          type NotificationList {
+            notifications: [Notification!]!
+            nextToken: String
+            unreadCount: Int!
+          }
+
+          # Queries
+          type Query {
+            getEvent(id: ID!): Event
+            listEvents(filter: EventFilter, limit: Int, nextToken: String): EventConnection!
+            searchEvents(query: String!): [Event!]!
+
+            advancedSearchEvents(input: SearchQueryInput!): SearchResult!
+              @aws_cognito_user_pools
+
+            getCalendarEvents(input: CalendarEventsInput!): [CalendarEvent!]!
+              @aws_cognito_user_pools
+
+            getEventBySlug(slug: String!): Event
+              @aws_cognito_user_pools
+
+            # Users
+            getUser(id: ID!): User
+            getCurrentUser: User!
+
+            # Registrations
+            getRegistration(id: ID!): Registration
+            listMyRegistrations: [Registration!]!
+            checkUserRegistration(eventId: ID!): Registration
+            getEventCapacity(eventId: ID!): EventCapacityInfo!
+
+            # Week 9: Notifications
+            listNotifications(
+              limit: Int
+              nextToken: String
+              unreadOnly: Boolean
+            ): NotificationList!
+              @aws_cognito_user_pools
+
+            getNotificationPreferences: NotificationPreferences!
+              @aws_cognito_user_pools
+
+            getUnreadCount: Int!
+              @aws_cognito_user_pools
+
+            # Week 11-12: Admin Queries
+            getDashboardMetrics: DashboardMetrics!
+              @aws_cognito_user_pools
+
+            searchUsers(input: UserSearchInput!): UserList!
+              @aws_cognito_user_pools
+
+            getUserDetail(userId: ID!): UserDetail!
+              @aws_cognito_user_pools
+
+            getUserActivity(userId: ID!): UserActivitySummary!
+              @aws_cognito_user_pools
+
+            getApprovalQueue(input: ApprovalQueueInput!): ApprovalQueue!
+              @aws_cognito_user_pools
+
+            getAuditLogs(input: AuditLogInput!): AuditLogList!
+              @aws_cognito_user_pools
+
+            getSystemHealth: SystemHealth!
+              @aws_cognito_user_pools
+          }
+
+          # Mutations
+          type Mutation {
+            createEvent(input: CreateEventInput!): Event!
+            updateEvent(id: ID!, input: UpdateEventInput!): Event!
+            deleteEvent(id: ID!): Event!
+            publishEvent(id: ID!): Event!
+            registerForEvent(eventId: ID!, idempotencyKey: String): Registration!
+            cancelRegistration(registrationId: ID!): Registration!
+            acceptPromotion(id: ID!): Registration!
+            declinePromotion(id: ID!): Registration!
+            checkInAttendee(input: CheckInAttendeeInput!): Registration!
+            updateUserProfile(input: UpdateUserInput!): User!
+
+            # Week 9: Notifications
+            createInAppNotification(input: CreateNotificationInput!): Notification!
+              @aws_iam
+
+            markNotificationAsRead(notificationId: ID!): Notification!
+              @aws_cognito_user_pools
+
+            markAllNotificationsAsRead: Int!
+              @aws_cognito_user_pools
+
+            updateNotificationPreferences(preferences: UpdatePreferencesInput!): NotificationPreferences!
+              @aws_cognito_user_pools
+
+            # Week 11-12: Admin Mutations
+            updateUserRole(userId: ID!, newRole: UserRole!, reason: String): AdminResponse!
+              @aws_cognito_user_pools
+
+            suspendUser(userId: ID!, reason: String!): AdminResponse!
+              @aws_cognito_user_pools
+
+            activateUser(userId: ID!, reason: String): AdminResponse!
+              @aws_cognito_user_pools
+
+            deleteUser(userId: ID!, reason: String!): AdminResponse!
+              @aws_cognito_user_pools
+
+            approveEvent(eventId: ID!, notes: String): AdminResponse!
+              @aws_cognito_user_pools
+
+            rejectEvent(eventId: ID!, notes: String!): AdminResponse!
+              @aws_cognito_user_pools
+
+            bulkApproveEvents(eventIds: [ID!]!, notes: String): BulkApprovalResult!
+              @aws_cognito_user_pools
+
+            forceCancelEvent(eventId: ID!, reason: String!): AdminResponse!
+              @aws_cognito_user_pools
+
+            generateReport(reportType: String!, startDate: AWSDateTime, endDate: AWSDateTime, filters: AWSJSON): AdminResponse!
+              @aws_cognito_user_pools
+          }
+
+          # Subscriptions
+          type Subscription {
+            onEventUpdate(eventId: ID!): Event @aws_subscribe(mutations: ["updateEvent", "publishEvent"])
+            onNewRegistration(eventId: ID!): Registration @aws_subscribe(mutations: ["registerForEvent"])
+
+            # Week 9: Notification Subscriptions
+            onNotificationCreated: Notification!
+              @aws_cognito_user_pools
+              @aws_subscribe(mutations: ["createInAppNotification"])
+
+            onNotificationRead: Notification!
+              @aws_cognito_user_pools
+              @aws_subscribe(mutations: ["markNotificationAsRead"])
+          }
+
+          # Input Types
+          input CreateEventInput {
+            title: String!
+            description: String!
+            startDateTime: AWSDateTime!
+            endDateTime: AWSDateTime!
+            location: LocationInput!
+            category: EventCategory!
+            capacity: Int!
+            tags: [String!]
+            imageUrl: String
+          }
+
+          input UpdateEventInput {
+            title: String
+            description: String
+            startDateTime: AWSDateTime
+            endDateTime: AWSDateTime
+            location: LocationInput
+            category: EventCategory
+            capacity: Int
+            tags: [String!]
+            imageUrl: String
+            status: EventStatus
+          }
+
+          input LocationInput {
+            name: String!
+            building: String!
+            room: String
+            address: String!
+            coordinates: CoordinatesInput
+          }
+
+          input CoordinatesInput {
+            latitude: Float!
+            longitude: Float!
+          }
+
+          input UpdateUserInput {
+            firstName: String
+            lastName: String
+          }
+
+          input EventFilter {
+            category: EventCategory
+            status: EventStatus
+            startDateAfter: AWSDateTime
+            startDateBefore: AWSDateTime
+          }
+          
+          input SearchQueryInput {
+            query: String!
+            filters: SearchFilters
+            pagination: PaginationInput
+            sort: SortInput
+          }
+          
+          input SearchFilters {
+            categories: [EventCategory!]
+            locations: [String!]
+            startDateAfter: AWSDateTime
+            startDateBefore: AWSDateTime
+            hasAvailableSeats: Boolean
+            tags: [String!]
+          }
+          
+          input PaginationInput {
+            limit: Int
+            nextToken: String
+          }
+          
+          input SortInput {
+            field: String!
+            order: String!
+          }
+          
+          input CalendarEventsInput {
+            year: Int!
+            month: Int!
+            view: String
+            filters: CalendarFiltersInput
+          }
+          
+          input CalendarFiltersInput {
+            categories: [EventCategory!]
+            locations: [String!]
+          }
+          
+          input CheckInAttendeeInput {
+            registrationId: ID!
+            qrCodeData: String!
+          }
+
+          # Week 9: Notification Preference Inputs
+          input UpdatePreferencesInput {
+            channels: NotificationChannelsInput
+            types: NotificationTypesInput
+            doNotDisturb: DoNotDisturbInput
+            frequency: NotificationFrequencyInput
+          }
+
+          input NotificationChannelsInput {
+            email: Boolean
+            inApp: Boolean
+            sms: Boolean
+          }
+
+          input NotificationTypesInput {
+            registrations: Boolean
+            waitlist: Boolean
+            reminders: Boolean
+            eventUpdates: Boolean
+            marketing: Boolean
+          }
+
+          input DoNotDisturbInput {
+            enabled: Boolean
+            startTime: String
+            endTime: String
+          }
+
+          input NotificationFrequencyInput {
+            digestEnabled: Boolean
+            digestFrequency: String
+            batchNotifications: BatchSettingsInput
+          }
+
+          input BatchSettingsInput {
+            enabled: Boolean
+            intervalMinutes: Int
+          }
+
+          # Week 9: Create Notification Input (for Lambda/EventBridge use)
+          input CreateNotificationInput {
+            userId: ID!
+            type: NotificationType!
+            priority: NotificationPriority!
+            title: String!
+            message: String!
+            actionUrl: String
+            data: AWSJSON
+            metadata: AWSJSON
+          }
+          
+          # Connection Types
+          type EventConnection {
+            items: [Event!]!
+            nextToken: String
+          }
+
+          type DashboardMetrics {
+            systemHealth: SystemHealth!
+            eventStats: EventStats!
+            userStats: UserStats!
+            registrationStats: RegistrationStats!
+            topEvents: [ TopEventMetric! ]!
+            recentActivity: [ ActivityMetric! ]!
+            trends: TrendData!
+            lastUpdated: AWSDateTime!
+          }
+              
+          type SystemHealth {
+            status: HealthStatus!
+            uptime: Int!
+            responseTime: Int!
+            errorRate: Float!
+            activeUsers: Int!
+          }
+              
+          enum HealthStatus {
+            HEALTHY
+            DEGRADED
+            DOWN
+          }
+              
+          type EventStats {
+            totalEvents: Int!
+            publishedEvents: Int!
+            draftEvents: Int!
+            pendingApproval: Int!
+            completedEvents: Int!
+            cancelledEvents: Int!
+            averageCapacity: Float!
+            averageAttendance: Float!
+          }
+              
+          type UserStats {
+            totalUsers: Int!
+            activeUsers: Int!
+            suspendedUsers: Int!
+            organizersCount: Int!
+            participantsCount: Int!
+            adminsCount: Int!
+            newUsersThisMonth: Int!
+            newUsersThisWeek: Int!
+          }
+              
+          type RegistrationStats {
+            totalRegistrations: Int!
+            activeRegistrations: Int!
+            waitlistedRegistrations: Int!
+            attendedRegistrations: Int!
+            cancelledRegistrations: Int!
+            noShowRegistrations: Int!
+            averageWaitlistTime: Float!
+            conversionRate: Float!
+          }
+              
+          type TopEventMetric {
+            eventId: ID!
+            title: String!
+            registrationCount: Int!
+            attendanceRate: Float!
+            category: EventCategory!
+            organizerName: String!
+          }
+              
+          type ActivityMetric {
+            timestamp: AWSDateTime!
+            type: String!
+            description: String!
+            userId: ID
+            userName: String
+            metadata: AWSJSON
+          }
+              
+          type TrendData {
+            events: [ TrendDataPoint! ]!
+            registrations: [ TrendDataPoint! ]!
+            users: [ TrendDataPoint! ]!
+          }
+              
+          type TrendDataPoint {
+            date: String!
+            value: Int!
+            change: Float
+          }
+            
+            # User Management
+          enum UserStatus {
+            ACTIVE
+            SUSPENDED
+            DELETED
+          }
+              
+          type UserSearchResult {
+            userId: ID!
+            email: AWSEmail!
+            givenName: String!
+            familyName: String!
+            role: UserRole!
+            status: UserStatus!
+            createdAt: AWSDateTime!
+            lastLoginAt: AWSDateTime
+            registrationCount: Int!
+            eventsOrganized: Int
+            eventsAttended: Int
+            waitlistCount: Int
+          }
+              
+          type UserList {
+            users: [ UserSearchResult! ]!
+            total: Int!
+            nextToken: String
+          }
+              
+          input UserSearchInput {
+            query: String
+            role: UserRole
+            status: UserStatus
+            limit: Int
+            nextToken: String
+          }
+              
+          type UserDetail {
+            userId: ID!
+            email: AWSEmail!
+            givenName: String!
+            familyName: String!
+            role: UserRole!
+            status: UserStatus!
+            phoneNumber: String
+            createdAt: AWSDateTime!
+            lastLoginAt: AWSDateTime
+            registrationCount: Int!
+            eventsOrganized: Int
+            eventsAttended: Int
+            waitlistCount: Int
+            activityLog: [UserActivityLog!]
+          }
+
+          type UserActivityLog {
+            timestamp: AWSDateTime!
+            action: String!
+            details: AWSJSON
+            ipAddress: String
+          }
+
+          type UserActivitySummary {
+            userId: ID!
+            eventsOrganized: Int!
+            eventsAttended: Int!
+            activeRegistrations: Int!
+            waitlistCount: Int!
+            noShowCount: Int!
+            lastActivity: AWSDateTime
+          }
+            
+            # Event Approval
+          enum ApprovalStatus {
+            PENDING
+            APPROVED
+            REJECTED
+            NEEDS_REVISION
+          }
+              
+          enum ApprovalPriority {
+            LOW
+            MEDIUM
+            HIGH
+            URGENT
+          }
+              
+          type ApprovalQueueItem {
+            eventId: ID!
+            event: Event!
+            organizerId: ID!
+            organizer: UserSearchResult!
+            submittedAt: AWSDateTime!
+            reviewedAt: AWSDateTime
+            reviewedBy: ID
+            reviewer: UserSearchResult
+            status: ApprovalStatus!
+            notes: String
+            priority: ApprovalPriority!
+          }
+              
+          type ApprovalQueue {
+            items: [ ApprovalQueueItem! ]!
+            total: Int!
+            nextToken: String
+          }
+              
+          input ApprovalQueueInput {
+            status: ApprovalStatus
+            priority: ApprovalPriority
+            limit: Int
+            nextToken: String
+          }
+              
+          type BulkApprovalResult {
+            successCount: Int!
+            failureCount: Int!
+            results: [ ApprovalResult! ]!
+          }
+              
+          type ApprovalResult {
+            eventId: ID!
+            success: Boolean!
+            message: String
+          }
+
+          type AdminResponse {
+            success: Boolean!
+            message: String
+            data: AWSJSON
+            error: AdminError
+          }
+
+          type AdminError {
+            code: String!
+            message: String!
+            details: AWSJSON
+          }
+
+            # Audit Logs
+          enum AuditAction {
+            USER_ROLE_UPDATED
+            USER_SUSPENDED
+            USER_ACTIVATED
+            EVENT_APPROVED
+            EVENT_REJECTED
+            EVENT_FORCE_CANCELLED
+            SYSTEM_CONFIG_UPDATED
+            BULK_OPERATION
+            DATA_EXPORT
+            PERMISSION_CHANGED
+          }
+              
+          enum AuditStatus {
+            SUCCESS
+            FAILURE
+            PENDING
+          }
+              
+          type AuditLogEntry {
+            auditId: ID!
+            timestamp: AWSDateTime!
+            userId: ID!
+            userName: String!
+            action: AuditAction!
+            resource: String!
+            resourceId: ID!
+            details: AWSJSON
+            ipAddress: String
+            userAgent: String
+            status: AuditStatus!
+          }
+              
+          type AuditLogList {
+            logs: [ AuditLogEntry! ]!
+            total: Int!
+            nextToken: String
+          }
+              
+          input AuditLogInput {
+            startDate: AWSDateTime!
+            endDate: AWSDateTime!
+            action: AuditAction
+            userId: ID
+            resource: String
+            limit: Int
+            nextToken: String
+          }
+
+          schema {
+            query: Query
+            mutation: Mutation
+            subscription: Subscription
+          }
+
+    # DynamoDB Data Source
+    DynamoDBDataSource:
+      Type: AWS::AppSync::DataSource
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        Name: DynamoDBDataSource
+        Description: DynamoDB Data Source
+        Type: AMAZON_DYNAMODB
+        ServiceRoleArn: !GetAtt AppSyncDynamoDBRole.Arn
+        DynamoDBConfig:
+          AwsRegion: ${self:provider.region}
+          TableName:
+            Fn::ImportValue: ${self:provider.stage}-TemsTableName
+
+    # CloudWatch Logs Role for AppSync
+    AppSyncLogsRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: appsync.amazonaws.com
+              Action: sts:AssumeRole
+        ManagedPolicyArns:
+          - arn:aws:iam::aws:policy/service-role/AWSAppSyncPushToCloudWatchLogs
+
+    # DynamoDB Access Role for AppSync
+    AppSyncDynamoDBRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: appsync.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: AppSyncDynamoDBPolicy
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:GetItem
+                    - dynamodb:PutItem
+                    - dynamodb:UpdateItem
+                    - dynamodb:DeleteItem
+                    - dynamodb:Query
+                    - dynamodb:Scan
+                    - dynamodb:BatchGetItem
+                    - dynamodb:BatchWriteItem
+                  Resource:
+                    - Fn::ImportValue: ${self:provider.stage}-TemsTableArn
+                    - Fn::Join:
+                        - ''
+                        - - Fn::ImportValue: ${self:provider.stage}-TemsTableArn
+                          - '/index/*'
+
+    # Sample Resolver: getEvent
+    GetEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        TypeName: Query
+        FieldName: getEvent
+        DataSourceName: !GetAtt DynamoDBDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "GetItem",
+            "key": {
+              "PK": $util.dynamodb.toDynamoDBJson("EVENT#$ctx.args.id"),
+              "SK": $util.dynamodb.toDynamoDBJson("METADATA")
+            }
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($ctx.result)
+
+    # Sample Resolver: listEvents
+    ListEventsResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        TypeName: Query
+        FieldName: listEvents
+        DataSourceName: !GetAtt DynamoDBDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "Query",
+            "index": "GSI1",
+            "query": {
+              "expression": "GSI1PK = :pk",
+              "expressionValues": {
+                ":pk": $util.dynamodb.toDynamoDBJson("EVENT#DATE")
+              }
+            },
+            "limit": $util.defaultIfNull($ctx.args.limit, 20),
+            "scanIndexForward": true,
+            "nextToken": $util.toJson($util.defaultIfNullOrBlank($ctx.args.nextToken, null))
+          }
+        ResponseMappingTemplate: |
+          {
+            "items": $util.toJson($ctx.result.items),
+            "nextToken": $util.toJson($util.defaultIfNullOrBlank($ctx.result.nextToken, null))
+          }
+
+    # Sample Resolver: getCurrentUser
+    GetCurrentUserResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        TypeName: Query
+        FieldName: getCurrentUser
+        DataSourceName: !GetAtt DynamoDBDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "GetItem",
+            "key": {
+              "PK": $util.dynamodb.toDynamoDBJson("USER#$ctx.identity.sub"),
+              "SK": $util.dynamodb.toDynamoDBJson("METADATA")
+            }
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($ctx.result)
+
+    # Field Resolver: Registration.event
+    # Resolves the event field when querying a registration
+    RegistrationEventResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        TypeName: Registration
+        FieldName: event
+        DataSourceName: !GetAtt DynamoDBDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "GetItem",
+            "key": {
+              "PK": $util.dynamodb.toDynamoDBJson("EVENT#$ctx.source.eventId"),
+              "SK": $util.dynamodb.toDynamoDBJson("METADATA")
+            }
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($ctx.result)
+
+    # Field Resolver: Event.organizer
+    # Resolves the organizer User field when querying an event
+    EventOrganizerResolver:
+      Type: AWS::AppSync::Resolver
+      Properties:
+        ApiId: !GetAtt GraphQLApi.ApiId
+        TypeName: Event
+        FieldName: organizer
+        DataSourceName: !GetAtt DynamoDBDataSource.Name
+        RequestMappingTemplate: |
+          {
+            "version": "2018-05-29",
+            "operation": "GetItem",
+            "key": {
+              "PK": $util.dynamodb.toDynamoDBJson("USER#$ctx.source.organizerId"),
+              "SK": $util.dynamodb.toDynamoDBJson("METADATA")
+            }
+          }
+        ResponseMappingTemplate: |
+          $util.toJson($ctx.result)
+
+  Outputs:
+    GraphQLApiId:
+      Value: !GetAtt GraphQLApi.ApiId
+      Export:
+        Name: ${self:provider.stage}-GraphQLApiId
+    GraphQLApiUrl:
+      Value: !GetAtt GraphQLApi.GraphQLUrl
+      Export:
+        Name: ${self:provider.stage}-GraphQLApiUrl
+    GraphQLApiKey:
+      Value: !GetAtt GraphQLApiKey.ApiKey
+      Export:
+        Name: ${self:provider.stage}-GraphQLApiKey

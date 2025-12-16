@@ -1,0 +1,76 @@
+service: tems-auth-triggers
+
+frameworkVersion: '4'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+  
+  environment:
+    TABLE_NAME: terrapin-events-dynamodb-${self:provider.stage}
+    STAGE: ${self:provider.stage}
+    # Note: USER_POOL_ID is NOT needed - it comes from event.userPoolId!
+    
+  iam:
+    role:
+      statements:
+        # DynamoDB permissions
+        - Effect: Allow
+          Action:
+            - dynamodb:PutItem
+            - dynamodb:GetItem
+          Resource:
+            - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/terrapin-events-dynamodb-${self:provider.stage}
+        
+        # Cognito permissions - use wildcard since we get User Pool ID from event
+        - Effect: Allow
+          Action:
+            - cognito-idp:AdminAddUserToGroup
+            - cognito-idp:AdminUpdateUserAttributes
+          Resource:
+            - arn:aws:cognito-idp:${aws:region}:${aws:accountId}:userpool/*
+
+build:
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    format: cjs
+    external:
+      - '@aws-sdk/*'
+
+package:
+  individually: true
+  patterns:
+    - '!node_modules/**'
+    - '!.git/**'
+    - '!.serverless/**'
+    - '!.build/**'
+    - '!__tests__/**'
+    - '!*.test.ts'
+
+functions:
+  postConfirmation:
+    handler: post-confirmation.handler
+    description: Post-confirmation trigger for new user initialization
+    timeout: 30
+
+resources:
+  Description: Authentication triggers for Cognito User Pool post-confirmation events
+  
+  Outputs:
+    PostConfirmationLambdaArn:
+      Description: ARN of the PostConfirmation Lambda function
+      Value: !GetAtt PostConfirmationLambdaFunction.Arn
+      Export:
+        Name: ${self:provider.stage}-PostConfirmationLambdaArn
+    
+    PostConfirmationLambdaName:
+      Description: Name of the PostConfirmation Lambda function
+      Value: !Ref PostConfirmationLambdaFunction
+      Export:
+        Name: ${self:provider.stage}-PostConfirmationLambdaName

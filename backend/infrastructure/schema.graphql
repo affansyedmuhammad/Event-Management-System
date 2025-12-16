@@ -1,0 +1,752 @@
+# Event Type
+type Event {
+  id: ID!
+  title: String!
+  description: String!
+  startDateTime: AWSDateTime!
+  endDateTime: AWSDateTime!
+  location: Location!
+  category: EventCategory!
+  capacity: Int!
+  registeredCount: Int!
+  waitlistCount: Int!
+  organizerId: ID!
+  organizer: User!
+  status: EventStatus!
+  tags: [String!]
+  imageUrl: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  
+  # Week 7: Search and Discovery fields
+  slug: String
+  shareableUrl: String
+  availableSeats: Int
+  waitlistAvailable: Boolean
+}
+
+# User Type
+type User {
+  id: ID!
+  email: AWSEmail!
+  firstName: String!
+  lastName: String!
+  role: UserRole!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+# Registration Type
+type Registration {
+  id: ID!
+  userId: ID!
+  eventId: ID!
+  event: Event  # Related event details
+  status: RegistrationStatus!
+  qrCode: String!
+  waitlistPosition: Int
+  promotionDeadline: AWSDateTime
+  registeredAt: AWSDateTime!
+  attendedAt: AWSDateTime
+}
+
+# Week 7: Calendar Event Type (simplified for calendar views)
+type CalendarEvent {
+  id: ID!
+  title: String!
+  start: AWSDateTime!
+  end: AWSDateTime!
+  location: String!
+  availableSeats: Int!
+  category: EventCategory!
+  status: EventStatus!
+}
+
+# Week 7: Search Result Type
+type SearchResult {
+  items: [Event!]!
+  total: Int!
+  nextToken: String
+  facets: SearchFacets
+}
+
+# Week 7: Search Facets Type
+type SearchFacets {
+  categories: [FacetCount!]!
+  locations: [FacetCount!]!
+  tags: [FacetCount!]!
+}
+
+# Week 7: Facet Count Type
+type FacetCount {
+  value: String!
+  count: Int!
+}
+
+# Event Capacity Info Type
+type EventCapacityInfo {
+  eventId: ID!
+  capacity: Int!
+  registeredCount: Int!
+  waitlistCount: Int!
+  availableSeats: Int!
+  isFull: Boolean!
+}
+
+# Location Type
+type Location {
+  name: String!
+  building: String!
+  room: String
+  address: String!
+  coordinates: Coordinates
+}
+
+type Coordinates {
+  latitude: Float!
+  longitude: Float!
+}
+
+# Enums
+enum EventCategory {
+  ACADEMIC
+  SOCIAL
+  SPORTS
+  ARTS
+  TECH
+  CAREER
+  OTHER
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum UserRole {
+  PARTICIPANT
+  ORGANIZER
+  ADMINISTRATOR
+  SUPER_ADMIN
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  WAITLISTED
+  PROMOTION_PENDING
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+}
+
+# Week 9: Notification Types
+enum NotificationType {
+  REGISTRATION_CONFIRMED
+  WAITLIST_ADDED
+  WAITLIST_PROMOTED
+  REGISTRATION_CANCELLED
+  EVENT_UPDATED
+  EVENT_CANCELLED
+  EVENT_REMINDER_24H
+  EVENT_REMINDER_1H
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+# Week 9: Notification Type
+type Notification {
+  notificationId: ID!
+  userId: ID
+  type: NotificationType
+  priority: NotificationPriority
+  title: String
+  message: String
+  actionUrl: String
+  read: Boolean
+  readAt: AWSDateTime
+  createdAt: AWSDateTime
+  data: AWSJSON
+}
+
+# Week 9: Notification Preferences Type
+type NotificationPreferences {
+  userId: ID!
+  channels: NotificationChannels!
+  types: NotificationTypes!
+  doNotDisturb: DoNotDisturb!
+  frequency: NotificationFrequency!
+  unsubscribedAt: AWSDateTime
+  updatedAt: AWSDateTime!
+}
+
+type NotificationChannels {
+  email: Boolean!
+  inApp: Boolean!
+  sms: Boolean!
+}
+
+type NotificationTypes {
+  registrations: Boolean!
+  waitlist: Boolean!
+  reminders: Boolean!
+  eventUpdates: Boolean!
+  marketing: Boolean!
+}
+
+type DoNotDisturb {
+  enabled: Boolean!
+  startTime: String
+  endTime: String
+}
+
+type NotificationFrequency {
+  digestEnabled: Boolean!
+  digestFrequency: String
+  batchNotifications: BatchSettings
+}
+
+type BatchSettings {
+  enabled: Boolean!
+  intervalMinutes: Int
+}
+
+type NotificationList {
+  notifications: [Notification!]!
+  nextToken: String
+  unreadCount: Int!
+}
+
+# Queries
+type Query {
+  # Events
+  getEvent(id: ID!): Event
+  listEvents(
+    filter: EventFilter
+    limit: Int
+    nextToken: String
+  ): EventConnection!
+  searchEvents(query: String!): [Event!]!
+  
+  # Week 7: Advanced Search and Discovery
+  advancedSearchEvents(input: SearchQueryInput!): SearchResult!
+    @aws_cognito_user_pools
+  
+  getCalendarEvents(input: CalendarEventsInput!): [CalendarEvent!]!
+    @aws_cognito_user_pools
+  
+  getEventBySlug(slug: String!): Event
+    @aws_cognito_user_pools
+  
+  # Users
+  getUser(id: ID!): User
+  getCurrentUser: User!
+  
+  # Registrations
+  getRegistration(id: ID!): Registration
+  listMyRegistrations: [Registration!]!
+  checkUserRegistration(eventId: ID!): Registration
+  getEventCapacity(eventId: ID!): EventCapacityInfo!
+
+  # Week 9: Notifications
+  listNotifications(
+    limit: Int
+    nextToken: String
+    unreadOnly: Boolean
+  ): NotificationList!
+    @aws_cognito_user_pools
+
+  getNotificationPreferences: NotificationPreferences!
+    @aws_cognito_user_pools
+
+  getUnreadCount: Int!
+    @aws_cognito_user_pools
+
+  # Week 11-12: Admin Queries
+  getDashboardMetrics: DashboardMetrics!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  searchUsers(input: UserSearchInput): UserList!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  getUserActivity(userId: ID!): UserActivitySummary!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  getApprovalQueue(input: ApprovalQueueInput): ApprovalQueue!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  getAuditLogs(input: AuditLogInput!): AuditLogList!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+}
+
+# Mutations
+type Mutation {
+  # Events
+  createEvent(input: CreateEventInput!): Event!
+  updateEvent(id: ID!, input: UpdateEventInput!): Event!
+  deleteEvent(id: ID!): Event!
+  publishEvent(id: ID!): Event!
+  
+  # Registrations
+  registerForEvent(eventId: ID!, idempotencyKey: String): Registration!
+  cancelRegistration(registrationId: ID!): Registration!
+  acceptPromotion(id: ID!): Registration!
+  declinePromotion(id: ID!): Registration!
+  checkInAttendee(registrationId: ID!): Registration!
+  
+  # Users
+  updateUserProfile(input: UpdateUserInput!): User!
+
+  # Week 9: Notifications
+  createInAppNotification(input: CreateNotificationInput!): Notification!
+    @aws_iam
+
+  markNotificationAsRead(notificationId: ID!): Notification!
+    @aws_cognito_user_pools
+
+  markAllNotificationsAsRead: Int!
+    @aws_cognito_user_pools
+
+  updateNotificationPreferences(preferences: UpdatePreferencesInput!): NotificationPreferences!
+    @aws_cognito_user_pools
+
+  # Week 11-12: Admin Mutations
+  updateUserRole(userId: ID!, role: UserRole!, reason: String): UserSearchResult!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  suspendUser(userId: ID!, reason: String!): UserSearchResult!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  activateUser(userId: ID!, reason: String): UserSearchResult!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  approveEvent(eventId: ID!, notes: String): Event!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  rejectEvent(eventId: ID!, reason: String!): Event!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+
+  bulkApproveEvents(eventIds: [ID!]!, notes: String): BulkApprovalResult!
+    @aws_auth(cognito_groups: ["ADMINISTRATOR", "SUPER_ADMIN"])
+}
+
+# Subscriptions
+type Subscription {
+  onEventUpdate(eventId: ID!): Event
+    @aws_subscribe(mutations: ["updateEvent", "publishEvent"])
+
+  onNewRegistration(eventId: ID!): Registration
+    @aws_subscribe(mutations: ["registerForEvent"])
+
+  # Week 9: Notification Subscriptions
+  onNotificationCreated: Notification!
+    @aws_cognito_user_pools
+    @aws_subscribe(mutations: ["createInAppNotification"])
+
+  onNotificationRead: Notification!
+    @aws_cognito_user_pools
+    @aws_subscribe(mutations: ["markNotificationAsRead"])
+}
+
+# Input Types
+input CreateEventInput {
+  title: String!
+  description: String!
+  startDateTime: AWSDateTime!
+  endDateTime: AWSDateTime!
+  location: LocationInput!
+  category: EventCategory!
+  capacity: Int!
+  tags: [String!]
+  imageUrl: String
+}
+
+input UpdateEventInput {
+  title: String
+  description: String
+  startDateTime: AWSDateTime
+  endDateTime: AWSDateTime
+  location: LocationInput
+  category: EventCategory
+  capacity: Int
+  tags: [String!]
+  imageUrl: String
+  status: EventStatus
+}
+
+input LocationInput {
+  name: String!
+  building: String!
+  room: String
+  address: String!
+  coordinates: CoordinatesInput
+}
+
+input CoordinatesInput {
+  latitude: Float!
+  longitude: Float!
+}
+
+input UpdateUserInput {
+  firstName: String
+  lastName: String
+}
+
+input EventFilter {
+  category: EventCategory
+  status: EventStatus
+  startDateAfter: AWSDateTime
+  startDateBefore: AWSDateTime
+}
+
+# Week 7: Advanced Search Input Types
+input SearchQueryInput {
+  query: String!
+  filters: SearchFilters
+  pagination: PaginationInput
+  sort: SortInput
+}
+
+input SearchFilters {
+  categories: [EventCategory!]
+  locations: [String!]
+  startDateAfter: AWSDateTime
+  startDateBefore: AWSDateTime
+  hasAvailableSeats: Boolean
+  tags: [String!]
+}
+
+input PaginationInput {
+  limit: Int
+  nextToken: String
+}
+
+input SortInput {
+  field: String!
+  order: String!
+}
+
+input CalendarEventsInput {
+  year: Int!
+  month: Int!
+  view: String
+  filters: CalendarFiltersInput
+}
+
+input CalendarFiltersInput {
+  categories: [EventCategory!]
+  locations: [String!]
+}
+
+# Week 9: Notification Preference Inputs
+input UpdatePreferencesInput {
+  channels: NotificationChannelsInput
+  types: NotificationTypesInput
+  doNotDisturb: DoNotDisturbInput
+  frequency: NotificationFrequencyInput
+}
+
+input NotificationChannelsInput {
+  email: Boolean
+  inApp: Boolean
+  sms: Boolean
+}
+
+input NotificationTypesInput {
+  registrations: Boolean
+  waitlist: Boolean
+  reminders: Boolean
+  eventUpdates: Boolean
+  marketing: Boolean
+}
+
+input DoNotDisturbInput {
+  enabled: Boolean
+  startTime: String
+  endTime: String
+}
+
+input NotificationFrequencyInput {
+  digestEnabled: Boolean
+  digestFrequency: String
+  batchNotifications: BatchSettingsInput
+}
+
+input BatchSettingsInput {
+  enabled: Boolean
+  intervalMinutes: Int
+}
+
+# Week 9: Create Notification Input (for Lambda/EventBridge use)
+input CreateNotificationInput {
+  userId: ID!
+  type: NotificationType!
+  priority: NotificationPriority!
+  title: String!
+  message: String!
+  actionUrl: String
+  data: AWSJSON
+  metadata: AWSJSON
+}
+
+# Connection Types
+type EventConnection {
+  items: [Event!]!
+  nextToken: String
+}
+
+# ============================================================================
+# ADMIN TYPES (Week 11-12)
+# ============================================================================
+
+# Dashboard Metrics
+type DashboardMetrics {
+  systemHealth: SystemHealth!
+  eventStats: EventStats!
+  userStats: UserStats!
+  registrationStats: RegistrationStats!
+  topEvents: [TopEventMetric!]!
+  recentActivity: [ActivityMetric!]!
+  trends: TrendData!
+  lastUpdated: AWSDateTime!
+}
+
+type SystemHealth {
+  status: HealthStatus!
+  uptime: Int!
+  responseTime: Int!
+  errorRate: Float!
+  activeUsers: Int!
+}
+
+enum HealthStatus {
+  HEALTHY
+  DEGRADED
+  DOWN
+}
+
+type EventStats {
+  totalEvents: Int!
+  publishedEvents: Int!
+  draftEvents: Int!
+  pendingApproval: Int!
+  completedEvents: Int!
+  cancelledEvents: Int!
+  averageCapacity: Float!
+  averageAttendance: Float!
+}
+
+type UserStats {
+  totalUsers: Int!
+  activeUsers: Int!
+  suspendedUsers: Int!
+  organizersCount: Int!
+  participantsCount: Int!
+  adminsCount: Int!
+  newUsersThisMonth: Int!
+  newUsersThisWeek: Int!
+}
+
+type RegistrationStats {
+  totalRegistrations: Int!
+  activeRegistrations: Int!
+  waitlistedRegistrations: Int!
+  attendedRegistrations: Int!
+  cancelledRegistrations: Int!
+  noShowRegistrations: Int!
+  averageWaitlistTime: Float!
+  conversionRate: Float!
+}
+
+type TopEventMetric {
+  eventId: ID!
+  title: String!
+  registrationCount: Int!
+  attendanceRate: Float!
+  category: EventCategory!
+  organizerName: String!
+}
+
+type ActivityMetric {
+  timestamp: AWSDateTime!
+  type: String!
+  description: String!
+  userId: ID
+  userName: String
+  metadata: AWSJSON
+}
+
+type TrendData {
+  events: [TrendDataPoint!]!
+  registrations: [TrendDataPoint!]!
+  users: [TrendDataPoint!]!
+}
+
+type TrendDataPoint {
+  date: String!
+  value: Int!
+  change: Float
+}
+
+# User Management
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+type UserSearchResult {
+  userId: ID!
+  email: AWSEmail!
+  givenName: String!
+  familyName: String!
+  role: UserRole!
+  status: UserStatus!
+  createdAt: AWSDateTime!
+  lastLoginAt: AWSDateTime
+  registrationCount: Int!
+  eventsOrganized: Int
+  eventsAttended: Int
+  waitlistCount: Int
+}
+
+type UserList {
+  users: [UserSearchResult!]!
+  total: Int!
+  nextToken: String
+}
+
+input UserSearchInput {
+  query: String
+  role: UserRole
+  status: UserStatus
+  limit: Int
+  nextToken: String
+}
+
+type UserActivitySummary {
+  userId: ID!
+  eventsOrganized: Int!
+  eventsAttended: Int!
+  activeRegistrations: Int!
+  waitlistCount: Int!
+  noShowCount: Int!
+  lastActivity: AWSDateTime
+}
+
+# Event Approval
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+}
+
+enum ApprovalPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+type ApprovalQueueItem {
+  eventId: ID!
+  event: Event!
+  organizerId: ID!
+  organizer: UserSearchResult!
+  submittedAt: AWSDateTime!
+  reviewedAt: AWSDateTime
+  reviewedBy: ID
+  reviewer: UserSearchResult
+  status: ApprovalStatus!
+  notes: String
+  priority: ApprovalPriority!
+}
+
+type ApprovalQueue {
+  items: [ApprovalQueueItem!]!
+  total: Int!
+  nextToken: String
+}
+
+input ApprovalQueueInput {
+  status: ApprovalStatus
+  priority: ApprovalPriority
+  limit: Int
+  nextToken: String
+}
+
+type BulkApprovalResult {
+  successCount: Int!
+  failureCount: Int!
+  results: [ApprovalResult!]!
+}
+
+type ApprovalResult {
+  eventId: ID!
+  success: Boolean!
+  message: String
+}
+
+# Audit Logs
+enum AuditAction {
+  USER_ROLE_UPDATED
+  USER_SUSPENDED
+  USER_ACTIVATED
+  EVENT_APPROVED
+  EVENT_REJECTED
+  EVENT_FORCE_CANCELLED
+  SYSTEM_CONFIG_UPDATED
+  BULK_OPERATION
+  DATA_EXPORT
+  PERMISSION_CHANGED
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+  PENDING
+}
+
+type AuditLogEntry {
+  auditId: ID!
+  timestamp: AWSDateTime!
+  userId: ID!
+  userName: String!
+  action: AuditAction!
+  resource: String!
+  resourceId: ID!
+  details: AWSJSON
+  ipAddress: String
+  userAgent: String
+  status: AuditStatus!
+}
+
+type AuditLogList {
+  logs: [AuditLogEntry!]!
+  total: Int!
+  nextToken: String
+}
+
+input AuditLogInput {
+  startDate: AWSDateTime!
+  endDate: AWSDateTime!
+  action: AuditAction
+  userId: ID
+  resource: String
+  limit: Int
+  nextToken: String
+}
+
+# Schema
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}

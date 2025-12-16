@@ -1,0 +1,30 @@
+{
+  "name": "@tems/shared",
+  "version": "1.0.0",
+  "description": "TEMS Shared Utilities and Types",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No tests for shared utilities\""
+  },
+  "keywords": [
+    "tems",
+    "shared",
+    "utilities"
+  ],
+  "author": "TEMS Team",
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.926.0",
+    "@aws-sdk/client-dynamodb": "^3.926.0",
+    "@aws-sdk/client-eventbridge": "^3.926.0",
+    "@aws-sdk/lib-dynamodb": "^3.926.0",
+    "@aws-sdk/util-dynamodb": "^3.926.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.157",
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3"
+  }
+}
